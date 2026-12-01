@@ -7,7 +7,7 @@ use super::{add_task, SignalFlags};
 use super::{pid_alloc, PidHandle};
 use crate::fs::{File, Stdin, Stdout};
 use crate::mm::{translated_refmut, MemorySet, KERNEL_SPACE};
-use crate::sync::{Condvar, Mutex, Semaphore, UPSafeCell};
+use crate::sync::{Condvar, DeadlockTracker, Mutex, Semaphore, UPSafeCell};
 use crate::trap::{trap_handler, TrapContext};
 use alloc::string::String;
 use alloc::sync::{Arc, Weak};
@@ -49,6 +49,9 @@ pub struct ProcessControlBlockInner {
     pub semaphore_list: Vec<Option<Arc<Semaphore>>>,
     /// condvar list
     pub condvar_list: Vec<Option<Arc<Condvar>>>,
+    /// deadlock tracking for mutexes and semaphores
+    pub mutex_deadlock: DeadlockTracker,
+    pub semaphore_deadlock: DeadlockTracker,
 }
 
 impl ProcessControlBlockInner {
@@ -119,6 +122,8 @@ impl ProcessControlBlock {
                     mutex_list: Vec::new(),
                     semaphore_list: Vec::new(),
                     condvar_list: Vec::new(),
+                    mutex_deadlock: DeadlockTracker::new(),
+                    semaphore_deadlock: DeadlockTracker::new(),
                 })
             },
         });
@@ -245,6 +250,8 @@ impl ProcessControlBlock {
                     mutex_list: Vec::new(),
                     semaphore_list: Vec::new(),
                     condvar_list: Vec::new(),
+                    mutex_deadlock: DeadlockTracker::new(),
+                    semaphore_deadlock: DeadlockTracker::new(),
                 })
             },
         });
